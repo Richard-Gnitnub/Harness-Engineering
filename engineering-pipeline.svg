@@ -1,0 +1,193 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="1280" height="1548" viewBox="0 0 1280 1548" role="img" aria-labelledby="title description" xml:lang="en">
+  <title id="title">Engineering with Codex</title>
+  <desc id="description">Richard defines a testable requirement. If it is unclear, Codex asks Richard and waits.
+    Codex starts with a clean working tree, tests the missing behaviour, implements the change and runs the project checks.
+    A confirmed defect permits at most two corrections. Missing evidence, an unclear cause or a third failure stops the task.
+    Only a verified change and its matching evidence go to Richard.</desc>
+  <defs>
+    <style>
+      text { font-family:Arial,"Liberation Sans",sans-serif; font-size:23px; fill:#162534; text-anchor:middle }
+      .title { font-size:54px; font-weight:700; letter-spacing:-1.2px; text-anchor:start }
+      .heading { font-size:30px; font-weight:700; letter-spacing:-.6px }
+      .side { font-size:25px; font-weight:700; letter-spacing:-.4px }
+      .label { font-size:21px; font-weight:700; text-anchor:start }
+      .num { font-size:24px; font-weight:700; fill:white }
+      .frame { fill:#f0f7fc; stroke:#7998b5; stroke-width:2.8 }
+      .note { fill:white; stroke:#89a9c5; stroke-width:2.6 }
+      .step { stroke-width:2.8 }
+      .icon { fill:none; stroke:#172633; stroke-width:3.8; stroke-linecap:round; stroke-linejoin:round }
+      .wire { fill:none; stroke:#1b2c39; stroke-width:3.6; stroke-linecap:round; stroke-linejoin:round }
+      .support { stroke:#728ca4; stroke-width:2.8; stroke-dasharray:7 7; fill:none }
+      .pass { stroke:#07845a }
+      .stop { stroke:#ce4247 }
+      .retry { stroke:#c05c0e }
+    </style>
+    <marker id="down" markerUnits="userSpaceOnUse" markerWidth="26" markerHeight="26" refX="18" refY="12" orient="auto">
+      <path d="M8 4 18 12 8 20" class="wire"/>
+    </marker>
+    <marker id="go" markerUnits="userSpaceOnUse" markerWidth="26" markerHeight="26" refX="18" refY="12" orient="auto">
+      <path d="M8 4 18 12 8 20" class="wire pass"/>
+    </marker>
+    <marker id="halt" markerUnits="userSpaceOnUse" markerWidth="26" markerHeight="26" refX="18" refY="12" orient="auto">
+      <path d="M8 4 18 12 8 20" class="wire stop"/>
+    </marker>
+    <marker id="correct" markerUnits="userSpaceOnUse" markerWidth="26" markerHeight="26" refX="18" refY="12" orient="auto">
+      <path d="M8 4 18 12 8 20" class="wire retry"/>
+    </marker>
+    <circle id="badge" r="23" fill="#152431"/>
+    <rect id="aside" class="note" width="248" height="138" rx="22"/>
+  </defs>
+
+  <rect width="1280" height="1548" fill="#fff"/>
+  <rect x="32" y="25" width="9" height="66" rx="4" fill="#16ab8f"/>
+  <text x="58" y="77" class="title">Engineering with</text>
+  <rect x="493" y="18" width="202" height="78" rx="14" fill="#0878df"/>
+  <text x="513" y="77" class="title" style="fill:white">Codex</text>
+  <text x="1240" y="50" class="side" style="text-anchor:end">One task</text>
+  <text x="1240" y="83" style="text-anchor:end;fill:#43637d">Up to two retries</text>
+  <rect class="frame" x="20" y="118" width="1240" height="1410" rx="38"/>
+
+  <g id="connections">
+    <path class="support" d="M298 233H350 M930 233H982 M298 449H350 M930 449H982
+                             M298 665H350 M930 665H982 M298 881H350 M930 881H982"/>
+    <path id="from-1-to-2" d="M640 309V369" class="wire" marker-end="url(#down)"/>
+    <text x="660" y="349" class="label">Clear and testable</text>
+    <path id="from-2-to-3" d="M640 525V585" class="wire" marker-end="url(#down)"/>
+    <text x="660" y="565" class="label">Checks identified</text>
+    <path id="from-3-to-4" d="M640 741V801" class="wire" marker-end="url(#down)"/>
+    <text x="660" y="781" class="label">Expected failure</text>
+    <path id="from-4-to-5" d="M640 957V1017" class="wire" marker-end="url(#down)"/>
+    <text x="660" y="997" class="label">Run all checks</text>
+    <path id="from-5-to-stop" d="M349 1152H303" class="wire stop" marker-end="url(#halt)"/>
+    <path id="from-5-to-retry" d="M931 1152H977" class="wire retry" marker-end="url(#correct)"/>
+    <path id="from-retry-to-4" d="M1106 1046V986H956V914H935" class="wire retry" marker-end="url(#correct)"/>
+    <path id="from-5-to-6" d="M640 1283V1341" class="wire pass" marker-end="url(#go)"/>
+    <text x="660" y="1322" class="label" style="fill:#087448">All checks pass</text>
+  </g>
+
+  <g id="stage-1">
+    <rect x="350" y="158" width="580" height="150" rx="24" class="step" fill="#ffebdd" stroke="#e47b35"/>
+    <use xlink:href="#badge" x="362" y="168"/><text x="362" y="176" class="num">1</text>
+    <g class="icon" transform="translate(408 234)">
+      <circle r="33" fill="#55d1c8"/><circle r="23" fill="white"/><circle r="12" fill="#78aaff"/>
+      <path d="M0 0 24-24M19-19V-30L30-40 32-32 40-30 30-19Z" fill="#ffd16a"/>
+    </g>
+    <text class="heading" x="686" y="211">Richard defines the requirement</text>
+    <text x="686" y="249">State the expected result in clear,</text>
+    <text x="686" y="278">unambiguous language.</text>
+    <use xlink:href="#aside" x="50" y="164"/>
+    <text x="174" y="202" class="side">If unclear</text>
+    <text x="174" y="240">Codex asks Richard</text>
+    <text x="174" y="269">and waits for a reply.</text>
+    <use xlink:href="#aside" x="982" y="164"/>
+    <text x="1106" y="202" class="side">Ready to proceed</text>
+    <text x="1106" y="240">The expected result</text>
+    <text x="1106" y="269">can be tested.</text>
+  </g>
+
+  <g id="stage-2">
+    <rect x="350" y="374" width="580" height="150" rx="24" class="step" fill="#e2efff" stroke="#719fd5"/>
+    <use xlink:href="#badge" x="362" y="384"/><text x="362" y="392" class="num">2</text>
+    <g class="icon" transform="translate(411 450) scale(1.16)">
+      <path d="M-16-15V18M-16 9C-16-5 18 4 18-14"/>
+      <circle cx="-16" cy="-21" r="8" fill="white"/><circle cx="-16" cy="21" r="8" fill="#60d3bf"/>
+      <circle cx="18" cy="-17" r="8" fill="#60d3bf"/>
+    </g>
+    <text class="heading" x="686" y="427">Start with a clean working tree</text>
+    <text x="686" y="465">Keep existing edits separate.</text>
+    <text x="686" y="494">Read the project’s AGENTS.md.</text>
+    <use xlink:href="#aside" x="50" y="380"/>
+    <text x="174" y="418" class="side">Limit access</text>
+    <text x="174" y="456">Use only permitted</text>
+    <text x="174" y="485">tools and files.</text>
+    <use xlink:href="#aside" x="982" y="380"/>
+    <text x="1106" y="418" class="side">Project checks</text>
+    <text x="1106" y="456">Find the commands</text>
+    <text x="1106" y="485">and pass criteria.</text>
+  </g>
+
+  <g id="stage-3">
+    <rect x="350" y="590" width="580" height="150" rx="24" class="step" fill="#def6f0" stroke="#32a99b"/>
+    <use xlink:href="#badge" x="362" y="600"/><text x="362" y="608" class="num">3</text>
+    <g class="icon" transform="translate(411 665)">
+      <path d="M-31-33H2L18-17V29H-31Z" fill="white"/><path d="M2-33V-17H18M-20-7H0M-20 4H-10"/>
+      <circle cx="10" cy="12" r="19" fill="#a7eee0"/><path d="m2 12 6 6 11-12M24 27 36 39" stroke-width="5"/>
+    </g>
+    <text class="heading" x="686" y="643">Write the test first</text>
+    <text x="686" y="681">Confirm it detects the missing</text>
+    <text x="686" y="710">behaviour for the expected reason.</text>
+    <use xlink:href="#aside" x="50" y="596"/>
+    <text x="174" y="634" class="side">Independent test</text>
+    <text x="174" y="672">Use agreed results.</text>
+    <text x="174" y="701">Keep defect cases.</text>
+    <use xlink:href="#aside" x="982" y="596"/>
+    <text x="1106" y="634" class="side">Expected failure</text>
+    <text x="1106" y="672">This first failure</text>
+    <text x="1106" y="701">uses no retry.</text>
+  </g>
+
+  <g id="stage-4">
+    <rect x="350" y="806" width="580" height="150" rx="24" class="step" fill="#f0e9fc" stroke="#9873db"/>
+    <use xlink:href="#badge" x="362" y="816"/><text x="362" y="824" class="num">4</text>
+    <g class="icon" transform="translate(411 881)">
+      <rect x="-29" y="-21" width="58" height="43" rx="8" fill="#bea2fa"/>
+      <path d="M-16-29v8M-2-29v8M12-29v8M-16 22v7M-2 22v7M12 22v7M-36-12h7M-36 0h7M-36 12h7M29-12h7M29 0h7M29 12h7"/>
+      <path d="m-16-8 9 8-9 8M1 8H14" stroke-width="4.5"/>
+    </g>
+    <text class="heading" x="686" y="859">Implement the change</text>
+    <text x="686" y="897">Codex works within the agreed</text>
+    <text x="686" y="926">scope and preserves existing tests.</text>
+    <use xlink:href="#aside" x="50" y="812"/>
+    <text x="174" y="850" class="side">Check each edit</text>
+    <text x="174" y="888">Catch duplicates and</text>
+    <text x="174" y="917">forbidden imports.</text>
+    <use xlink:href="#aside" x="982" y="812"/>
+    <text x="1106" y="850" class="side">Generated code</text>
+    <text x="1106" y="888">Fix faults at source,</text>
+    <text x="1106" y="917">then regenerate.</text>
+  </g>
+
+  <g id="stage-5">
+    <path d="M629 1025Q640 1020 651 1025L921 1143Q937 1152 921 1161L651 1279Q640 1284 629 1279L359 1161Q343 1152 359 1143Z"
+          fill="#fff5da" stroke="#dc9409" class="step"/>
+    <use xlink:href="#badge" x="424" y="1086"/><text x="424" y="1094" class="num">5</text>
+    <g class="icon" transform="translate(638 1100) scale(.83)">
+      <rect x="-36" y="-29" width="72" height="59" rx="6" fill="#fff"/>
+      <path d="M-36-14H36M-25-21h2m9 0h2M-23-3l10 10-10 10M-5 17H9"/>
+      <circle cx="26" cy="22" r="17" fill="#73ddbe"/><path d="m18 22 6 6 11-12"/>
+    </g>
+    <text x="640" y="1165" class="heading">Project checks passed?</text>
+    <text x="640" y="1202">Tests · types · security</text>
+    <g id="stop-and-report">
+      <rect x="50" y="1046" width="248" height="212" rx="22" class="step" fill="#fff5f4" stroke="#e26769"/>
+      <text x="174" y="1086" class="side" style="fill:#b52e37">Stop and report</text>
+      <text x="174" y="1125">Missing proof, unclear</text>
+      <text x="174" y="1154">cause, outside scope</text>
+      <text x="174" y="1183">or third failure.</text>
+      <path d="M74 1202H274" stroke="#e59a9d" stroke-width="2"/>
+      <text x="174" y="1237" font-weight="bold">Tell Richard.</text>
+    </g>
+    <g id="fix-and-retry">
+      <rect x="982" y="1046" width="248" height="212" rx="22" class="step" fill="#fff3e5" stroke="#e08a3d"/>
+      <text x="1106" y="1086" class="side" style="fill:#9e480b">Fix and retry</text>
+      <text x="1106" y="1125">All failures must be</text>
+      <text x="1106" y="1154">confirmed defects</text>
+      <text x="1106" y="1183">within scope.</text>
+      <path d="M1006 1202H1206" stroke="#e3b78a" stroke-width="2"/>
+      <text x="1106" y="1237" font-weight="bold">Two retries max.</text>
+    </g>
+  </g>
+
+  <g id="stage-6">
+    <rect x="350" y="1346" width="580" height="150" rx="24" class="step" fill="#e2f6eb" stroke="#40a674"/>
+    <use xlink:href="#badge" x="362" y="1356"/><text x="362" y="1364" class="num">6</text>
+    <g class="icon" transform="translate(411 1421)">
+      <path d="M0-31Q12-23 29-22V-5Q29 19 0 33Q-29 19-29-5V-22Q-12-23 0-31Z" fill="#68d7be"/>
+      <path d="m-12 0 9 10 17-21" stroke-width="5.5"/>
+    </g>
+    <text x="686" y="1399" class="heading">Return verified work</text>
+    <text x="686" y="1437">Richard receives the change and</text>
+    <text x="686" y="1466">evidence for that revision.</text>
+  </g>
+</svg>
