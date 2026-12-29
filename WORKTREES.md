@@ -1,0 +1,81 @@
+# Worktree control trial
+
+**Deployment is blocked.** The installed CLI created a fourth linked checkout when given `--worktree`, even with the trial’s read-only profile. Only operations that enter through this controller share its lock and limit. Do not install the example policy, change saved permissions or enable live cleanup based on these results.
+
+## Who does what
+
+| Point in the task | Responsible party | Action |
+| --- | --- | --- |
+| Planning | Original chat | Inspect without claiming a checkout. |
+| Admission | Trusted launcher | Identify the registered repository and stable task ID. Request one assignment. |
+| Implementation | Isolated worker | Work only in the assigned linked checkout. Return a structured report. |
+| Review | Original chat and independent verifier | Compare the report with the checkout, diff, tests and approved scope. |
+| Integration | Authorised project workflow | Verify the exact commit, target, owner release and exclusive access. Publish a release record. |
+| Cleanup | Same trusted workflow | Invoke `wtguard sweep PROJECT` immediately after publishing that evidence. Preserve every uncertain checkout. |
+
+The launcher runs as the repository owner outside the editing sandbox. Never run it as root. Use only independently approved repositories with trusted Git configuration, filters and hooks. Control files and the launcher must be outside the worker's writable paths. The repository cannot enrol itself.
+
+## Run the tests
+
+Use Linux with Go 1.22 or later, Git, Bash and Bubblewrap. The two CLI trials use the installed Linux desktop binary at `/usr/lib/chatgpt/resources/codex`.
+
+```sh
+go test -race -count=1 ./...
+go vet ./...
+out=$(mktemp -d)
+go build -o "$out/wtguard" .
+bash trial.sh "$out/wtguard"
+```
+
+The offline gate mounts [managed settings](https://learn.chatgpt.com/docs/enterprise/managed-configuration) only in a disposable namespace. It has no external network or user credentials. Exit 1 means an unexpected allocation. Exit 2 requires investigation. Neither permits rollout.
+
+The separate command `bash worker-trial.sh "$out/wtguard"` uses the signed-in account for a real Codex request. It starts with three linked checkouts, requests an edit in the second, compares the file byte for byte, checks the other checkouts and verifies the assignment again. Both trials dispose of only their own fixtures.
+
+## Controller interface
+
+The default registry is `/etc/codex/worktrees.json`. For disposable tests only, use `-config /absolute/path/policy.json`. The following example assumes a temporary directory named `/tmp/trial` with a disposable Git repository on `main`. The registry must be a regular file with owner-only write access.
+
+```json
+{
+  "Worktrees": "/tmp/trial/worktrees",
+  "Projects": {
+    "Elm": {
+      "Root": "/tmp/trial/original",
+      "Target": "refs/heads/main",
+      "Releases": []
+    }
+  }
+}
+```
+
+Omit `Worktrees` for the fixed root `/home/richard/.codex/worktrees`. Set `Origin` to the approved remote URL for a repository with a remote. A custom fixture root must be the `worktrees` directory beside its registry. The launcher needs its own writable `assignments/<project>` directory beside the registry. The process should have no authority to change its own policy or publish releases.
+
+| Command | Result |
+| --- | --- |
+| `claim Elm fix-units` | Reuse the verified assignment or create `Elm/fix-units` on `codex/fix-units` at the target tip. |
+| `verify Elm fix-units` | Require a matching task, canonical path, reciprocal Git links, branch, commit, index and filesystem fingerprint. |
+| `run Elm fix-units` | Read approved scope and checks from stdin. Claim the assignment, reserve the writer and run [Codex exec](https://learn.chatgpt.com/docs/non-interactive-mode) with `--cd` in a separate mount namespace. |
+| `audit Elm` | Print registered paths, decisions, reasons and totals without removal. |
+| `sweep Elm` | Apply the same checks, recheck each eligible checkout, remove it through Git without force and verify directory, registration and branch. |
+| `hook` | Read a [PreToolUse event](https://learn.chatgpt.com/docs/hooks) from stdin. Return an explicit denial for unauthorised edits. Hook failure can let a call proceed. |
+
+Use the same project and task after restart. The task name identifies a single assignment for its lifetime. The normal limit is two. A parallel task may use a third. All [Git registrations](https://git-scm.com/docs/git-worktree) count except the primary checkout, including detached, missing, locked and nonstandard locations. At capacity, known tasks may resume. The repository lock serialises controller operations. External clients do not take that lock.
+
+Keep `Busy` set after lost contact, invalid output or a changed identity. The operator must independently verify the previous writer has stopped and reconcile its working state before restoring access. Never infer release from age or chat closure. The worker report contains observed status, diff statistics and the new fingerprint. Its `Verified` flag stays false. An independent verifier must confirm untracked files and the requested tests. A worker cannot authorise a merge, publication or deletion.
+
+## Trusted release records
+
+For a pre-existing assignment outside the normal layout, the operator must independently establish ownership and record its exact assignment under `Legacy[task]`. Missing or conflicting evidence protects the checkout. An assignment stores `Task`, `Checkout`, `GitDir`, `Branch` (full ref or `DETACHED`), `Head`, `Digest` and `Busy`. The fingerprint includes local filesystem identity, index and contents, so a copy is insufficient evidence.
+
+After independent verification, the trusted integration job must atomically publish one release per task in `Releases`. Bind the task, absolute checkout, administrative Git directory and branch to the assignment. Supply the verified final commit as `Head`, the verified integration commit as `Integrated`, and explicit evidence of completion, owner release and sole remaining use through `Verified`, `Released` and `Exclusive`. For an authorised advance from a managed assignment, also bind `FromHead` and `FromDigest` to its prior checkpoint. The controller checks ancestry through the integration commit to the local target. A squash merge without that ancestry stays protected.
+
+The final integration job calls `sweep` after each release, even below capacity. The same entry point handles a verified backlog. No scheduled deletion is needed. Deny external writers throughout removal. Git offers no atomic transaction spanning the filesystem scan and removal. A cooperative lock cannot prevent an unrelated process from writing between them.
+
+The controller checks tracked bytes against committed blobs and protects ignored exports, unknown files and directories, unsupported links, mounts, unfinished operations and unexpected private Git data. It leaves ordinary shared stashes and branches alone. It never prunes missing registrations. USB backups remain outside the registry. The report gives allocated file bytes and the observed change in free space, which other disk activity can affect.
+
+## Remaining release gates
+
+1. Require each host allocator to use the shared admission check **before** creating a linked checkout. Retest native CLI and desktop entry points with two callers competing for the third slot.
+2. Test desktop resumption, automatic handoff, managed hook failure and a restricted writer profile together. The trial profile only permits read-only sessions. The successful standalone worker test runs separately.
+3. Verify automatic integration notification with an independently controlled registry and exclusive access. Review every existing candidate individually. Never authorise removal from this inventory alone.
+4. Only after all gates pass, back up existing settings, preserve unrelated hooks, migrate saved sandbox settings to approved profiles and validate fresh sessions before any live sweep. If validation fails, restore those settings and leave all existing checkouts in place.

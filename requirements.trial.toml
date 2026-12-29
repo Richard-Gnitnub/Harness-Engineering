@@ -1,0 +1,19 @@
+# Disposable trial only. The controller is installed inside the trial namespace.
+default_permissions = ":read-only"
+
+[allowed_permission_profiles]
+":read-only" = true
+
+[features]
+hooks = true
+
+[hooks]
+managed_dir = "/etc/codex"
+
+[[hooks.PreToolUse]]
+matcher = ".*"
+
+[[hooks.PreToolUse.hooks]]
+type = "command"
+command = "/etc/codex/wtguard hook"
+timeout = 10
