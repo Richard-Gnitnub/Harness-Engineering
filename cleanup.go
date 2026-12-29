@@ -316,7 +316,7 @@ func (r Repo) review(sweep bool, out io.Writer) error {
 		}
 		summary.Items = append(summary.Items, row)
 	}
-	summary.AboveCap = summary.Remaining > 3
+	summary.AboveCap = summary.Remaining > linkedLimit
 	summary.AboveNormal = summary.Remaining > 2
 	if e = json.NewEncoder(out).Encode(summary); e != nil {
 		return e

@@ -1,0 +1,198 @@
+//go:build trial
+
+// This adapter is for the disposable fixture only. It is never privileged.
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"syscall"
+)
+
+// "reserved" records a registration, never task ownership or permission to edit.
+type nativeEvent struct {
+	Decision, Reason, Path, Head, GitDir string
+	Before, After                        int
+	Forwarded                            bool
+}
+
+var nativeName = regexp.MustCompile("^[a-z0-9]+(-[a-z0-9]+)*$")
+
+// Accept only the detached forms produced by the native clients. Rebuild the
+// command with the pinned target and no caller-controlled Git configuration.
+func (r Repo) nativeAdd(argv []string, v *nativeEvent) ([]string, error) {
+	for len(argv) >= 2 && argv[0] == "-c" {
+		switch argv[1] {
+		case "core.hooksPath=/dev/null", "safe.bareRepository=explicit", "core.fsmonitor=", "attr.tree=", "core.attributesFile=":
+		default:
+			return nil, errors.New("unknown Git configuration override")
+		}
+		argv = argv[2:]
+	}
+	if len(argv) < 5 || !slices.Equal(argv[:3], []string{"worktree", "add", "--detach"}) {
+		return nil, errors.New("unsupported worktree operation")
+	}
+	args := []string{"-c", "core.hooksPath=/dev/null", "worktree", "add", "--detach"}
+	argv = argv[3:]
+	if argv[0] == "--no-checkout" {
+		args = append(args, "--no-checkout")
+		argv = argv[1:]
+	}
+	if len(argv) != 2 {
+		return nil, errors.New("expected destination and revision")
+	}
+	v.Path = argv[0]
+	dir := filepath.Dir(v.Path)
+	name := filepath.Base(dir)
+	if !cleanPath(v.Path) || filepath.Dir(dir) != filepath.Dir(r.Base) || !nativeName.MatchString(name) || len(name) > 64 || filepath.Base(v.Path) != filepath.Base(r.Root) || !realDir(dir) {
+		return nil, errors.New("outside native layout or wrong repository")
+	}
+	if _, e := os.Lstat(v.Path); !os.IsNotExist(e) {
+		return nil, errors.New("destination already occupied or unavailable")
+	}
+	if e := mountsClear(dir); e != nil {
+		return nil, e
+	}
+	head, e := line(r.Root, "rev-parse", "--verify", r.Target+"^{commit}")
+	if e != nil || !shaRE.MatchString(head) || (argv[1] != r.Target && argv[1] != head) {
+		return nil, errors.New("unapproved starting revision")
+	}
+	v.Head = head
+	return append(args, "--", v.Path, head), nil
+}
+
+func (r Repo) admitNative(cwd string, argv []string) nativeEvent {
+	v := nativeEvent{Decision: "denied", Before: -1, After: -1}
+	err := r.locked(func() error {
+		if cwd != r.Root {
+			return errors.New("unexpected source")
+		}
+		common, e := line(cwd, "rev-parse", "--path-format=absolute", "--git-common-dir")
+		if e != nil || common != r.Common {
+			return errors.New("common directory mismatch")
+		}
+		args, e := r.nativeAdd(argv, &v)
+		if e != nil {
+			return e
+		}
+		old, e := r.list()
+		if e != nil {
+			return e
+		}
+		v.Before = len(old)
+		v.After = len(old)
+		for _, w := range old {
+			if inside(filepath.Dir(v.Path), w.Path) || inside(w.Path, v.Path) {
+				return errors.New("overlapping worktree registration")
+			}
+		}
+		if len(old) >= linkedLimit {
+			v.Decision = "capacity"
+			return errors.New("linked worktree limit reached")
+		}
+		if !r.unchanged() {
+			return errors.New("registry changed")
+		}
+		v.Forwarded = true
+		_, addErr := git(cwd, args...)
+		now, e := r.list()
+		if e != nil {
+			v.After = -1
+			return e
+		}
+		v.After = len(now)
+		if addErr != nil {
+			return addErr
+		}
+		if v.After != v.Before+1 || v.After > linkedLimit {
+			return errors.New("concurrent inventory change")
+		}
+		for _, prior := range old {
+			found, e := find(now, prior.Path)
+			if e != nil || found != prior {
+				return errors.New("previous registration changed")
+			}
+		}
+		w, e := find(now, v.Path)
+		if e != nil || w.Head != v.Head || w.Branch != "DETACHED" {
+			return errors.New("new registration mismatch")
+		}
+		v.GitDir, e = r.identity(w)
+		if e != nil {
+			return e
+		}
+		if !r.unchanged() {
+			return errors.New("registry changed during creation")
+		}
+		v.Decision = "reserved"
+		return nil
+	})
+	if err != nil {
+		v.Reason = err.Error()
+		if v.Forwarded {
+			v.Decision = "hold"
+		}
+	}
+	return v
+}
+
+// The Git entry point stays in the client profile. Only the second, fixed
+// executable can enter the test controller profile. Never run arbitrary
+// pass-through Git commands under that profile.
+func init() {
+	exe, e := os.Executable()
+	if e != nil {
+		fmt.Fprintln(os.Stderr, e)
+		os.Exit(1)
+	}
+	args := os.Args[1:]
+	switch exe {
+	case "/trial/bin/git":
+		pos := slices.Index(args, "worktree")
+		if pos < 0 || pos+1 == len(args) || args[pos+1] == "list" {
+			e = syscall.Exec("/usr/bin/git", os.Args, os.Environ())
+		} else {
+			e = syscall.Exec("/trial/controller", append([]string{"/trial/controller"}, args...), []string{"PATH=/usr/bin:/bin", "LC_ALL=C"})
+		}
+		fmt.Fprintln(os.Stderr, e)
+		os.Exit(1)
+	case "/trial/controller":
+		// Select the controller by its executable, independently of argv[0].
+	default:
+		return
+	}
+	r, e := loadRepo(defaultConfig, "Trial")
+	if e != nil || r.Root != "/fixture/project" || filepath.Dir(r.Base) != defaultRoot {
+		fmt.Fprintln(os.Stderr, "WTGUARD invalid fixture registry")
+		os.Exit(1)
+	}
+	cwd, e := os.Getwd()
+	if e != nil {
+		fmt.Fprintln(os.Stderr, e)
+		os.Exit(1)
+	}
+	f, e := os.OpenFile("/evidence/events.jsonl", os.O_WRONLY|os.O_APPEND|syscall.O_NOFOLLOW, 0)
+	if e != nil {
+		fmt.Fprintln(os.Stderr, e)
+		os.Exit(1)
+	}
+	v := r.admitNative(cwd, args)
+	e = json.NewEncoder(f).Encode(v)
+	if closeErr := f.Close(); e == nil {
+		e = closeErr
+	}
+	if e != nil {
+		fmt.Fprintln(os.Stderr, e)
+		os.Exit(1)
+	}
+	if v.Decision != "reserved" {
+		fmt.Fprintln(os.Stderr, "WTGUARD", v.Decision, v.Reason)
+		os.Exit(1)
+	}
+	os.Exit(0)
+}

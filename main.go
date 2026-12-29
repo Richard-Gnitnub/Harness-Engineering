@@ -20,6 +20,7 @@ import (
 	"syscall"
 )
 
+const linkedLimit = 3
 const defaultConfig = "/etc/codex/worktrees.json"
 const defaultRoot = "/home/richard/.codex/worktrees"
 
@@ -280,7 +281,8 @@ func (r Repo) identity(w Checkout) (string, error) {
 		return "", errors.New("HEAD changed")
 	}
 	ref, e := line(w.Path, "symbolic-ref", "-q", "HEAD")
-	if (w.Branch == "DETACHED" && e == nil) || (w.Branch != "DETACHED" && (e != nil || ref != w.Branch)) {
+	var exit *exec.ExitError
+	if (w.Branch == "DETACHED" && (!errors.As(e, &exit) || exit.ExitCode() != 1)) || (w.Branch != "DETACHED" && (e != nil || ref != w.Branch)) {
 		return "", errors.New("branch changed")
 	}
 	return gd, nil
@@ -509,7 +511,7 @@ func (r Repo) claim(task string, create bool) (Assignment, error) {
 	if !create || !os.IsNotExist(err) {
 		return a, err
 	}
-	if len(list) >= 3 {
+	if len(list) >= linkedLimit {
 		return a, errors.New("capacity reached: retain all protected worktrees")
 	}
 	for _, other := range r.Legacy {
@@ -546,7 +548,7 @@ func (r Repo) claim(task string, create bool) (Assignment, error) {
 	if err != nil {
 		return a, err
 	}
-	if len(list) > 3 || w.Branch != "refs/heads/"+branch || w.Head != target {
+	if len(list) > linkedLimit || w.Branch != "refs/heads/"+branch || w.Head != target {
 		return a, errors.New("unexpected allocation; hold for inspection")
 	}
 	gd, err := r.identity(w)

@@ -17,7 +17,7 @@ The launcher runs as the repository owner outside the editing sandbox. Never run
 
 ## Run the tests
 
-Use Linux with Go 1.22 or later, Git, Bash and Bubblewrap. The two CLI trials use the installed Linux desktop binary at `/usr/lib/chatgpt/resources/codex`.
+Use Linux with Go 1.22 or later, Git, Bash and Bubblewrap. The CLI trials use the installed Linux desktop binary at `/usr/lib/chatgpt/resources/codex`.
 
 ```sh
 go test -race -count=1 ./...
@@ -30,6 +30,34 @@ bash trial.sh "$out/wtguard"
 The offline gate mounts [managed settings](https://learn.chatgpt.com/docs/enterprise/managed-configuration) only in a disposable namespace. It has no external network or user credentials. Exit 1 means an unexpected allocation. Exit 2 requires investigation. Neither permits rollout.
 
 The separate command `bash worker-trial.sh "$out/wtguard"` uses the signed-in account for a real Codex request. It starts with three linked checkouts, requests an edit in the second, compares the file byte for byte, checks the other checkouts and verifies the assignment again. Both trials dispose of only their own fixtures.
+
+## Native allocation trial
+
+This separate build accepts a narrow set of detached Git commands inside an isolated fixture. It preserves native names under `/home/richard/.codex/worktrees/<id-or-slug>/project` in a temporary home. It checks the source, destination, revision and Git registrations while holding the repository lock. A successful reservation counts against the limit immediately. It gives nobody ownership, permission to edit or authority to delete. A failed operation that may have changed Git state needs inspection.
+
+```sh
+go test -race -tags trial -count=1 ./...
+go vet -tags trial ./...
+go build -tags trial -o "$out/trial" .
+bash native-trial.sh "$out/trial"
+```
+
+The offline CLI test starts with two linked checkouts. It requires the installed `codex exec --worktree` to start in the third, then checks separate refusals from exec and interactive CLI. The test compares Git inventories and checks that the rejected requests leave no folders. The Go race test drives two callers through the same admission function. Testing two real clients together remains a separate gate.
+
+### Desktop
+
+Run `bash desktop-trial.sh "$out/trial"` only for a supervised online test. The script uses Xephyr on display 97, X11 utilities, Metacity, jq, the installed Linux Codex app, a session bus and the system Flatpak Chrome installation. The display size is fixed. The temporary home isolates local files. The trial shares the host network, including loopback. Signing in can expose synced project names in the trial and leave chats in the signed-in account. Closing the app discards the local profile only.
+
+1. Sign in personally. Select only **project** at `/fixture/project`.
+2. Start a **Worktree** chat from **main** with `Reply OK only. No tools or edits.` Wait for the third checkout to be verified.
+3. Start a separate Worktree chat with the same settings and message. Confirm the fourth checkout is refused. Quit the test app.
+4. Require a reservation, a refusal before forwarding to Git, the same three registrations, expected file contents and unchanged Git inventory. Missing evidence blocks rollout. The writable fixture event log alone cannot establish trust.
+
+### AppArmor
+
+Use `bash apparmor-trial.sh "$out/trial" /path/to/readable/kernel` with a compatible x86-64 Linux kernel with built-in AppArmor, apparmor_parser, static BusyBox, setpriv, cpio, gzip, QEMU and SeaBIOS. The script compiles the profile without loading it on the host. Only the diskless, offline VM loads it. Never install this fixture policy on the host.
+
+The guest checks kernel denials for direct Git registration from child shells with a writable destination. It separately checks the controller, an installed CLI at capacity and unrestricted Git outside the test profile. The guest's Desktop process is a shell standing in for the app. The graphical app, integrated terminal, app server and all launch paths still need a combined enforcement test. The fixture permits broad reads and local sockets inside this disposable VM. A PATH entry by itself cannot prevent use of a different Git executable.
 
 ## Controller interface
 
@@ -75,7 +103,7 @@ The controller checks tracked bytes against committed blobs and protects ignored
 
 ## Remaining release gates
 
-1. Require each host allocator to use the shared admission check **before** creating a linked checkout. Retest native CLI and desktop entry points with two callers competing for the third slot.
+1. Require each host allocator to use the shared admission check **before** creating a linked checkout. Test real CLI and Desktop competing for slot three. Bind one verified chat and project to one checkout before editing. Reuse it for delegates and after resumption. Fail closed if ownership is uncertain.
 2. Test desktop resumption, automatic handoff, managed hook failure and a restricted writer profile together. The trial profile only permits read-only sessions. The successful standalone worker test runs separately.
 3. Verify automatic integration notification with an independently controlled registry and exclusive access. Review every existing candidate individually. Never authorise removal from this inventory alone.
 4. Only after all gates pass, back up existing settings, preserve unrelated hooks, migrate saved sandbox settings to approved profiles and validate fresh sessions before any live sweep. If validation fails, restore those settings and leave all existing checkouts in place.
