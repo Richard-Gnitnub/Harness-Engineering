@@ -32,6 +32,8 @@ type Registry struct {
 	Projects  map[string]Project
 }
 type Project struct {
+	Live                 bool
+	Native               bool
 	Root, Origin, Target string
 	Releases             []Release
 	Legacy               map[string]Assignment
@@ -41,6 +43,9 @@ type Checkout struct {
 	Locked, Prunable   bool
 }
 type Assignment struct {
+	PinnedConfig                                 bool   `json:",omitempty"`
+	Chat, Common                                 string `json:",omitempty"`
+	Pending                                      bool   `json:",omitempty"`
 	Task, Checkout, GitDir, Branch, Head, Digest string
 	Busy                                         bool
 }
@@ -51,6 +56,7 @@ type Release struct {
 }
 type Repo struct {
 	Project
+	launch                            sessionGrant
 	Name, Common, Base, State, Config string
 	ConfigHash                        [32]byte
 }
@@ -109,6 +115,12 @@ func loadRepo(config, name string) (Repo, error) {
 	if !ok {
 		return r, errors.New("project not registered")
 	}
+	if p.Live && !p.Native {
+		return r, errors.New("live project requires native admission")
+	}
+	if p.Native && len(p.Legacy) > 0 {
+		return r, errors.New("native trial cannot import legacy assignments")
+	}
 	if reg.Worktrees == "" {
 		reg.Worktrees = defaultRoot
 	}
@@ -124,6 +136,13 @@ func loadRepo(config, name string) (Repo, error) {
 		}
 	}
 	r = Repo{Project: p, Name: name, Common: filepath.Join(p.Root, ".git"), Base: filepath.Join(reg.Worktrees, name), State: filepath.Join(filepath.Dir(config), "assignments", name), Config: config, ConfigHash: sha256.Sum256(data)}
+	if p.Native {
+		// Pin the launcher before waiting for Git. A missing grant allows
+		// inventory only. A later replacement cannot authorise this request.
+		if grant, err := readSession(config); err == nil {
+			r.launch = grant
+		}
+	}
 	if !strings.HasPrefix(p.Target, "refs/heads/") {
 		return r, errors.New("expected full local integration branch")
 	}
@@ -276,6 +295,11 @@ func (r Repo) identity(w Checkout) (string, error) {
 	if e != nil || common != r.Common {
 		return "", errors.New("repository identity mismatch")
 	}
+	if r.Native {
+		if _, err := nativeConfig(gd, w.Path); err != nil {
+			return "", err
+		}
+	}
 	head, e := line(w.Path, "rev-parse", "--verify", "HEAD")
 	if e != nil || head != w.Head {
 		return "", errors.New("HEAD changed")
@@ -317,7 +341,13 @@ func (r Repo) read(task string) (Assignment, error) {
 	if err := decode(data, &a); err != nil {
 		return Assignment{}, err
 	}
-	if a.Task != task || a.Checkout != filepath.Join(r.Base, task) {
+	if r.Native {
+		if a.Task != task || a.Common != r.Common || !r.validOwner(a) || !r.nativeLayout(a.Checkout) || a.Branch != "DETACHED" || !shaRE.MatchString(a.Head) {
+			return Assignment{}, errors.New("native assignment mismatch")
+		}
+		return a, nil
+	}
+	if !r.owns(a) || a.Task != task || a.Checkout != filepath.Join(r.Base, task) {
 		return Assignment{}, errors.New("assignment mismatch")
 	}
 	return a, nil
@@ -445,7 +475,7 @@ func (r Repo) soleOwner(a Assignment) error {
 			continue
 		}
 		other, e := r.read(name)
-		if e != nil || other.Checkout == a.Checkout || other.GitDir == a.GitDir {
+		if e != nil || other.Checkout == a.Checkout || other.GitDir == a.GitDir || (a.Chat != "" && a.Chat == other.Chat) {
 			return errors.New("conflicting assignment record")
 		}
 	}
@@ -458,6 +488,9 @@ func (r Repo) soleOwner(a Assignment) error {
 }
 
 func (r Repo) verify(a Assignment, list []Checkout) error {
+	if a.Pending || !r.owns(a) {
+		return errors.New("unverified session or pending assignment")
+	}
 	if e := r.soleOwner(a); e != nil {
 		return e
 	}
@@ -475,7 +508,7 @@ func (r Repo) verify(a Assignment, list []Checkout) error {
 	if gd != a.GitDir || w.Branch != a.Branch || w.Head != a.Head {
 		return errors.New("checkout identity changed")
 	}
-	if e = idle(gd); e != nil {
+	if e = a.idle(gd); e != nil {
 		return e
 	}
 	digest, e := fingerprint(w.Path)
@@ -505,6 +538,12 @@ func (r Repo) claim(task string, create bool) (Assignment, error) {
 		}
 	}
 	a, err = r.read(task)
+	if r.Native {
+		if err != nil {
+			return a, err
+		}
+		return r.resumeNative(a, list, create)
+	}
 	if err == nil {
 		return a, r.verify(a, list)
 	}

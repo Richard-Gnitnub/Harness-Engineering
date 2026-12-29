@@ -71,6 +71,53 @@ def run(number):
     print("Submitted", number, flush=True)
 
 
+def live_once():
+    # Richard has selected the disposable project and focused its empty composer.
+    # Never send Return on an unverified menu or type into an arbitrary field.
+    import pyatspi as at
+    window = focused()
+
+    def state():
+        result = set()
+        def visit(node):
+            role = node.getRole()
+            flags = node.getState()
+            if role == at.ROLE_PASSWORD_TEXT:
+                return
+            if flags.contains(at.STATE_EDITABLE) and flags.contains(at.STATE_FOCUSED):
+                result.add("editor")
+            if role in (at.ROLE_STATIC, at.ROLE_LABEL, at.ROLE_LIST_ITEM, at.ROLE_PUSH_BUTTON, at.ROLE_MENU_ITEM):
+                label = (node.name or "").lower()
+                for text in ("turn worktree mode on", "turn worktree mode off"):
+                    if text in label:
+                        result.add(text)
+            for child in node:
+                if child:
+                    visit(child)
+        for app in at.Registry.getDesktop(0):
+            if app and app.get_process_id() == app_pid:
+                visit(app)
+        return result
+
+    require("editor" in state(), "Composer focus unconfirmed. No typing.")
+    send(window, "/wo")
+    choices = state()
+    if "turn worktree mode on" in choices and "turn worktree mode off" not in choices:
+        send(window, ["Return"])
+        time.sleep(1)
+        send(window, "/wo")
+        choices = state()
+    require("turn worktree mode off" in choices and "turn worktree mode on" not in choices,
+            "Worktree mode unconfirmed. No submission.")
+    send(window, ["Escape"])
+    send(window, ["BackSpace"]*3)
+    require("editor" in state(), "Composer lost focus.")
+    send(window, PROMPT)
+    require("editor" in state(), "Composer lost focus.")
+    send(window, ["Return"])
+    print("Submitted once after Worktree confirmation.",flush=True)
+
+
 if __name__ == "__main__":
     require(os.getenv("DISPLAY") == ":97" and os.getenv("XAUTHORITY") == "/run/trial-authority"
             and Path.cwd() == Path("/fixture/project") and Path("/control/ready").is_file()
@@ -78,6 +125,9 @@ if __name__ == "__main__":
     app_pid = int(os.environ["TRIAL_APP_PID"])
     screen = display.Display(":97")
     shift = screen.keysym_to_keycode(XK.string_to_keysym("Shift_L"))
+    if os.getenv("TRIAL_LIVE") == "1":
+        live_once()
+        raise SystemExit(0)
     run(1)
     wait_for(Path("/tmp/third-ready"), 60)
     wait_for(Path("/control/second"), 600)

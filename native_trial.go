@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"syscall"
 )
@@ -23,14 +22,8 @@ type nativeEvent struct {
 	Force                                bool
 }
 
-var nativeName = regexp.MustCompile("^[a-z0-9]+(-[a-z0-9]+)*$")
-
 func (r Repo) nativePath(p string) bool {
-	dir := filepath.Dir(p)
-	name := filepath.Base(dir)
-	return cleanPath(p) && filepath.Dir(dir) == filepath.Dir(r.Base) &&
-		len(name) <= 64 && nativeName.MatchString(name) &&
-		filepath.Base(p) == filepath.Base(r.Root) && realDir(dir)
+	return r.nativeLayout(p) && realDir(filepath.Dir(p))
 }
 
 // Accept only the detached forms produced by the native clients. Rebuild the
@@ -112,9 +105,28 @@ func (r Repo) admitNative(cwd string, argv []string) nativeEvent {
 				return errors.New("overlapping worktree registration")
 			}
 		}
-		if len(old) >= linkedLimit {
+		var pending Assignment
+		if r.Native {
+			s, err := r.session()
+			if err != nil || !s.Create {
+				return errors.New("new allocation requires verified launch identity")
+			}
+			pending = Assignment{Task: s.Task, Chat: s.Chat, Common: r.Common, Checkout: v.Path, Branch: "DETACHED", Head: v.Head, Pending: true}
+			if err = r.availableFor(pending, old); err != nil {
+				if errors.Is(err, errCapacity) {
+					v.Decision = "capacity"
+				}
+				return err
+			}
+			if err = r.save(pending); err != nil {
+				return err
+			}
+			if current, e := r.session(); e != nil || current != s || !r.nativePath(v.Path) {
+				return errors.New("launch or placement changed; reservation held")
+			}
+		} else if len(old) >= linkedLimit {
 			v.Decision = "capacity"
-			return errors.New("linked worktree limit reached")
+			return errCapacity
 		}
 		if !r.unchanged() {
 			return errors.New("registry changed")
@@ -150,6 +162,15 @@ func (r Repo) admitNative(cwd string, argv []string) nativeEvent {
 		if !r.unchanged() {
 			return errors.New("registry changed during creation")
 		}
+		if r.Native {
+			pending.GitDir = v.GitDir
+			if current, err := r.session(); err != nil || !current.Create || current.Task != pending.Task || current.Chat != pending.Chat {
+				return errors.New("owner changed during creation")
+			}
+			if e = r.save(pending); e != nil {
+				return e
+			}
+		}
 		v.Decision = "reserved"
 		return nil
 	})
@@ -172,6 +193,10 @@ func init() {
 		os.Exit(1)
 	}
 	args := os.Args[1:]
+	if exe == "/etc/codex/wtguard" && len(args) == 1 && args[0] == "live-start" {
+		liveNotice()
+		return
+	}
 	switch exe {
 	case "/trial/bin/git":
 		pos := slices.Index(args, "worktree")
@@ -183,12 +208,26 @@ func init() {
 		fmt.Fprintln(os.Stderr, e)
 		os.Exit(1)
 	case "/trial/controller":
+		if _, err := os.Lstat("/channel/admit.sock"); err == nil {
+			cwd, err := os.Getwd()
+			if err != nil {
+				os.Exit(1)
+			}
+			liveSend(liveMessage{Operation: "git", Cwd: cwd, Args: args})
+		}
 		// Select the controller by its executable, independently of argv[0].
 	default:
 		return
 	}
-	r, e := loadRepo(defaultConfig, "Trial")
-	if e != nil || r.Root != "/fixture/project" || filepath.Dir(r.Base) != defaultRoot {
+	project := "Trial"
+	grant, grantErr := readSession(defaultConfig)
+	if grantErr == nil {
+		project = grant.Project
+	}
+	r, e := loadRepo(defaultConfig, project)
+	_, sessionErr := os.Lstat(defaultConfig + ".session")
+	diagnostic := !r.Native && project == "Trial" && r.Root == "/fixture/project" && os.IsNotExist(sessionErr)
+	if e != nil || (!diagnostic && (!r.Native || grantErr != nil || r.launch != grant)) || filepath.Dir(r.Base) != defaultRoot {
 		fmt.Fprintln(os.Stderr, "WTGUARD invalid fixture registry")
 		os.Exit(1)
 	}

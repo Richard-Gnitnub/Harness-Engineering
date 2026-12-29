@@ -64,6 +64,9 @@ func delegate(config, name, task string, in io.Reader, out io.Writer, run func(s
 		if err = writableFiles(a.Checkout); err != nil {
 			return err
 		}
+		if !r.owns(a) || !r.unchanged() {
+			return errors.New("launcher changed before lease")
+		}
 		a.Busy = true
 		return r.save(a)
 	})
@@ -89,12 +92,12 @@ func delegate(config, name, task string, in io.Reader, out io.Writer, run func(s
 		return errors.New("unknown worker status, lease held")
 	}
 	current, e := loadRepo(config, name)
-	if e != nil || current.Common != r.Common || current.Base != r.Base || current.Target != r.Target {
+	if e != nil || current.Common != r.Common || current.Base != r.Base || current.Target != r.Target || current.launch != r.launch {
 		return errors.New("project changed during handoff, lease held")
 	}
 	return current.locked(func() error {
 		saved, e := current.read(task)
-		if e != nil || saved != a {
+		if e != nil || saved != a || !current.owns(saved) {
 			return errors.New("lease changed")
 		}
 		list, e := current.list()
@@ -250,7 +253,7 @@ func leased(config, cwd string) bool {
 				continue
 			}
 			a, e := r.read(task)
-			if e != nil || !a.Busy || a.Checkout != cwd {
+			if e != nil || !a.Busy || a.Pending || !r.owns(a) || a.Checkout != cwd {
 				continue
 			}
 			list, e := r.list()
@@ -262,7 +265,7 @@ func leased(config, cwd string) bool {
 				return false
 			}
 			gd, e := r.identity(w)
-			return e == nil && gd == a.GitDir && w.Head == a.Head && w.Branch == a.Branch && idle(gd) == nil
+			return e == nil && gd == a.GitDir && w.Head == a.Head && w.Branch == a.Branch && a.idle(gd) == nil
 		}
 	}
 	return false

@@ -16,8 +16,16 @@ import (
 	"syscall"
 )
 
-func idle(gd string) error {
+func idle(gd string) error { return (Assignment{}).idle(gd) }
+
+func (a Assignment) idle(gd string) error {
 	for _, marker := range []string{"locked", "index.lock", "HEAD.lock", "MERGE_HEAD", "MERGE_AUTOSTASH", "REBASE_HEAD", "rebase-apply", "rebase-merge", "CHERRY_PICK_HEAD", "REVERT_HEAD", "sequencer", "BISECT_LOG", "refs/worktree", "refs/bisect", "refs/rewritten", "AUTO_MERGE", "config.worktree", "info/sparse-checkout"} {
+		if marker == "config.worktree" && a.Chat != "" && a.PinnedConfig {
+			if ok, err := nativeConfig(gd, a.Checkout); err != nil || !ok {
+				return errors.New("native worktree configuration changed")
+			}
+			continue
+		}
 		if _, err := os.Lstat(filepath.Join(gd, marker)); !os.IsNotExist(err) {
 			return fmt.Errorf("protected worktree state: %s", marker)
 		}
@@ -178,6 +186,9 @@ func clean(w Checkout) (int64, error) {
 
 func (r Repo) eligible(w Checkout) (string, int64, error) {
 	hold := func(reason string) (string, int64, error) { return "", 0, errors.New(reason) }
+	if r.Native {
+		return hold("native trial worktrees are protected")
+	}
 	var release Release
 	count := 0
 	for _, v := range r.Releases {

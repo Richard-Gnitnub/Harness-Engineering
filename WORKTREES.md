@@ -44,6 +44,48 @@ bash native-trial.sh "$out/trial"
 
 The offline CLI test starts with two linked checkouts. It requires the installed `codex exec --worktree` to start in the third, then checks separate refusals from exec and interactive CLI. The test compares Git inventories and checks that the rejected requests leave no folders. The Go race test drives two callers through the same admission function. Testing two real clients together remains a separate gate.
 
+### Isolated ownership and capacity
+
+Run `bash owner-race.sh "$out/trial"` after the trial build. It runs the installed CLI offline against a replay of Desktop’s detached Git request. Two private mount namespaces share a disposable repository, worktree root and assignment directory. Both contenders reach Git before the repository lock is released. Each launch order must produce one third checkout. The losing request must leave no folder, assignment or registration. The replay removes its own empty parent on refusal. Fresh controller processes must recover the winning checkout, reject the other owner and preserve the inventory.
+
+The test supplies a launcher identity. **Live chat identity remains unproven.** The Git arguments carry no trusted chat ID. The test does not authenticate a real chat, exercise the graphical app or confine a hostile client. The older Desktop and CLI diagnostics use a separate fixture without ownership grants. A diagnostic reservation cannot authorise work.
+
+For an isolated registered project, set `Native` to `true` in its fixture registry. The trusted launcher supplies one read-only file next to the registry, named by appending `.session` to the config path. For example, the test mounts this record at `/etc/codex/worktrees.json.session` inside the temporary namespace.
+
+```json
+{"Project":"Trial","Common":"/fixture/project/.git","Task":"desk","Chat":"alpha","Create":true}
+```
+
+- The launcher must verify these values independently. Each client sees only its own grant. Keep the registry, grants and shared assignments outside the worker’s writable paths. A prompt, a directory name or a checkout marker cannot grant access.
+- Resume through `claim PROJECT TASK` or `run PROJECT TASK` with the same chat and task and `Create` set to `false`. A verified owner may resume at capacity. A second Git add for that task or chat is refused. The controller never redirects Git to an unrelated checkout.
+- For a new task, the launcher must establish there is no prior assignment before issuing a creation grant. The controller checks again under the common Git lock. Two linked checkouts are normal. A separate verified third task needs no prompt. A fourth stops. Pending reservations count once, even after registration.
+- The controller saves the native path before forwarding Git and records the reciprocal Git directory after registration. The first claim requires a complete clean checkout, including after `--no-checkout`. It accepts only the CLI’s exact single `core.worktree` setting for that path, if present, and checks it on resume. A failed or interrupted allocation with uncertain identity stays on hold. An interrupted writer keeps its lease.
+- Native mode does not import legacy assignments or enable removal. The general command table below describes the original task-based mode. In native mode, only the trial adapter can create a checkout. The worker reads the verified native path from the assignment.
+
+The Go tests also cover swapped and missing grants, a grant changed while waiting, separate repositories with identical names, redirected paths, checkout content, a worker process exiting after its first write, and recovery by an unaffected owner. No global settings are needed for these tests.
+
+### Live identity acceptance
+
+`live-acceptance.py` tests the installed clients on a disposable repository. The older replay test above uses synthetic grants. This test requires two independent signals before the controller binds a chat to a checkout.
+
+1. The supervisor starts a separate client with a private socket and a new task ID. Its creation grant has no chat ID. Git can reserve a slot under the repository lock. No worker may use it yet.
+2. A [SessionStart hook](https://learn.chatgpt.com/docs/hooks) sends a thread ID and working directory. The supervisor checks the kernel-supplied peer credentials, sender executable, launch ancestry and direct Codex parent. It rejects a second signal. The CLI must also report the same ID in its own `thread.started` event.
+3. The supervisor asks a separate [Codex app server](https://learn.chatgpt.com/docs/app-server) in the same temporary profile for `thread/read` without turns. The thread ID, root session ID and native checkout must match. A hook alone, a checkout file or a supplied thread name cannot establish ownership.
+4. Only then can the supervisor replace the creation grant with a grant for that exact task, chat and path. A second controller process must verify the assignment without creating another checkout.
+
+The supervisor owns the grants and assignments outside the client mounts. Run as the ordinary user. Run one supervised launch per client. The Desktop test requires the graphical dependencies below plus Python AT-SPI. The CLI has no network or account access. Only the temporary Desktop window uses the host network.
+
+```sh
+out=$(mktemp -d)
+CGO_ENABLED=0 go build -tags trial -o "$out/live" .
+python3 -IB live-acceptance.py cli "$out/live"
+python3 -IB live-acceptance.py desktop "$out/live"
+```
+
+For Desktop, wait for the disposable window, sign in personally and select **project**. Focus its empty composer. From a separate terminal, touch the exact `desk/control/ready` path printed by the supervisor. The keyboard driver checks focus and Worktree mode before submitting one no-edit prompt. If the driver stops, inspect only the disposable `desk/evidence/driver.log`. Never submit again without checking whether a request already arrived. The supervisor closes the test window on completion or timeout. A synced test chat may remain in the account.
+
+The Desktop run requires two real controller requests waiting for the same Git lock. Only one may add the third linked checkout. The other must stop before Git, leave no folder and fail to claim the winning assignment. A passing result applies to this supervised launch. It does not install a global launcher, confine the terminal, authenticate every future startup, or authorise cleanup. A missing or ambiguous identity keeps the worker blocked.
+
 ### Desktop
 
 Run `bash desktop-trial.sh "$out/trial"` only for a supervised online test. The script uses Xephyr on display 97, X11 utilities, Metacity, jq, the installed Linux Codex app, a session bus and the system Flatpak Chrome installation. The display size is fixed. The temporary home isolates local files. The trial shares the host network, including loopback. Signing in can expose synced project names in the trial and leave chats in the signed-in account. Closing the app discards the local profile only.
