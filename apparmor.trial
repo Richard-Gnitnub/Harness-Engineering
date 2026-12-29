@@ -1,0 +1,33 @@
+# Only for the synthetic paths in apparmor-trial.sh's private guest.
+abi <abi/4.0>,
+profile wtguard-client /trial/{cli/sh,desktop/sh,cli/codex} {
+  unix,
+  signal (send,receive) peer=wtguard-client,
+  /** r,
+  /{lib,lib64}/** m,
+  /{bin/busybox,bin/sh,usr/bin/git,trial/bin/git} ix,
+  /trial/{cli,desktop}/sh ix,
+  /trial/controller Px -> wtguard-admit,
+  /dev/null w,
+  /home/richard/.codex/ wk,
+  /home/richard/.codex/** wk,
+  /tmp/** wk,
+  /trial/cli/codex mix,
+  /proc/self/attr/current r,
+  /fixture/project/.git/{index,index.lock} w,
+  /fixture/project/.git/worktrees/*/{index,index.lock} w,
+}
+
+profile wtguard-admit /trial/controller {
+  /** r,
+  /{lib,lib64}/** m,
+  signal (send,receive) peer=wtguard-admit,
+  /trial/controller m,
+  /usr/bin/git ix,
+  /dev/null w,
+  /evidence/events.jsonl w,
+  /fixture/project/.git/ wk,
+  /fixture/project/.git/worktrees/** wk,
+  /home/richard/.codex/worktrees/*/project/ w,
+  /home/richard/.codex/worktrees/*/project/** wk,
+}
