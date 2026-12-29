@@ -25,7 +25,13 @@ These links go to the twelve laws in [Kantan Coding’s video](https://www.youtu
 
 ## Use the workflow in a project
 
-Keep one copy of [AGENTS.md](AGENTS.md) at the project root. Retain the common workflow and fill in **Project checks** with the actual commands, pass criteria and required evidence. If the project already has instructions, integrate the workflow and preserve stricter rules. Version the file with the project. Each project adopts future changes separately.
+The [project instructions](AGENTS.md) fit within ten lines. When adopting this workflow, allow up to ten lines each for the global and project files, including headings and blank lines. Keep mandatory decisions there. Read the [six stages](docs/agents/workflow.md) and [project checks](docs/agents/checks.md) before implementation. Migrate each project when work resumes. Map every existing rule to its new home and retain stricter controls.
+
+### Codex skills
+
+The [skill catalogue](skills/SOURCE.md) lists all 39 adaptations. Checking out this repository does not install them. Of the 27 eligible for installation, Codex can select 10 automatically and 17 require an explicit request. The other 12 remain inactive. For example, Codex can select `diagnosing-bugs` for a regression. An ordinary setup question leaves `wizard` idle. Requesting `$wizard` loads its guide without authorising secret handling.
+
+After installation, Codex discovers the approved folders in `~/.agents/skills/`. It reads selected guides and follows their supporting references as needed. Project approvals and worktree rules still apply. The [worktree controller](WORKTREES.md) remains an isolated trial.
 
 ### Start with one requirement
 
