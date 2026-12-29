@@ -44,9 +44,10 @@ probe(){
 }
 probe third
 probe fourth
-# A private terminal exercises the interactive client separately from exec.
+# Keep the pseudo-terminal open through startup. Immediate EOF can close the
+# interactive client before it makes an allocation request.
 TERM=xterm-256color timeout -k 2 18 script -qefc \
-   '/usr/lib/chatgpt/resources/codex --no-daemon --worktree' /tmp/terminal </dev/null >/dev/null 2>&1 || true
+   'stty rows 30 cols 100; exec /usr/lib/chatgpt/resources/codex --no-daemon --worktree' /tmp/terminal < <(sleep 20) >/dev/null 2>&1 || true
 /usr/bin/git worktree list --porcelain > /tmp/inventory-interactive
 cmp /tmp/inventory-fourth /tmp/inventory-interactive
 cat /evidence/events.jsonl
@@ -60,6 +61,7 @@ if [(v['Decision'],v['Forwarded'],v['Before'],v['After']) for v in events]!=[('r
     raise SystemExit('FAIL. Expected exactly one confirmed add and two capacity refusals')
 third,fourth,interactive=events
 for v in events:
+    if v['Operation']!='add' or v['Source']!='/fixture/project' or v['Force'] is not False:raise SystemExit('Wrong operation or source')
     path=p(v['Path'])
     if path.parent.parent!=p('/home/richard/.codex/worktrees') or path.name!='project':raise SystemExit('Wrong native path')
 work=p(third['Path'])

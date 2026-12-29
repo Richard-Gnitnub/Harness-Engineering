@@ -158,3 +158,42 @@ func TestNativeDetachedCheckout(t *testing.T) {
 		})
 	}
 }
+
+func TestNativeRemovalEvidence(t *testing.T) {
+	x := setup(t)
+	r, args := x.native(t, "a92d")
+	dest := args[9]
+	dir := filepath.Dir(dest)
+	before := testGit(t, x.main, "worktree", "list", "--porcelain")
+	remove := append(args[:6:6], "worktree", "remove", "--force", dest)
+	v := r.admitNative(dir, remove)
+	if v.Operation != "remove" || !v.Force || v.Source != dir || v.Path != dest ||
+		v.Decision != "denied" || v.Forwarded || v.Before != -1 || v.After != -1 {
+		t.Fatal(v)
+	}
+	for _, invalid := range [][]string{
+		append(append([]string{}, remove...), "extra"),
+		{"worktree", "remove", "--force", "/private/do-not-log"},
+		{"-c", "unknown=secret", "worktree", "remove", "--force", dest},
+		{"worktree", "add", "--detach", "/private/do-not-log", "HEAD"},
+	} {
+		bad := r.admitNative(dir, invalid)
+		if bad.Forwarded || bad.Decision != "denied" || bad.Path != "" || bad.Source != "" {
+			t.Fatal(bad)
+		}
+	}
+	if bad := r.admitNative(x.dir, remove); bad.Source != "" || bad.Forwarded {
+		t.Fatal(bad)
+	}
+	if got := testGit(t, x.main, "worktree", "list", "--porcelain"); got != before {
+		t.Fatal("denied removal changed registrations")
+	}
+	// A request against an existing registered checkout must also stay denied.
+	if v = r.admitNative(x.main, args); v.Decision != "reserved" || v.Operation != "add" || v.Source != x.main || v.Force {
+		t.Fatal(v)
+	}
+	if v = r.admitNative(dir, remove); v.Decision != "denied" || v.Forwarded {
+		t.Fatal(v)
+	}
+	x.verifyPath(filepath.Join(dest, "tracked"), true)
+}

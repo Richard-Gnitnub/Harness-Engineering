@@ -19,13 +19,23 @@ type nativeEvent struct {
 	Decision, Reason, Path, Head, GitDir string
 	Before, After                        int
 	Forwarded                            bool
+	Operation, Source                    string
+	Force                                bool
 }
 
 var nativeName = regexp.MustCompile("^[a-z0-9]+(-[a-z0-9]+)*$")
 
+func (r Repo) nativePath(p string) bool {
+	dir := filepath.Dir(p)
+	name := filepath.Base(dir)
+	return cleanPath(p) && filepath.Dir(dir) == filepath.Dir(r.Base) &&
+		len(name) <= 64 && nativeName.MatchString(name) &&
+		filepath.Base(p) == filepath.Base(r.Root) && realDir(dir)
+}
+
 // Accept only the detached forms produced by the native clients. Rebuild the
 // command with the pinned target and no caller-controlled Git configuration.
-func (r Repo) nativeAdd(argv []string, v *nativeEvent) ([]string, error) {
+func (r Repo) nativeAdd(cwd string, argv []string, v *nativeEvent) ([]string, error) {
 	for len(argv) >= 2 && argv[0] == "-c" {
 		switch argv[1] {
 		case "core.hooksPath=/dev/null", "safe.bareRepository=explicit", "core.fsmonitor=", "attr.tree=", "core.attributesFile=":
@@ -34,9 +44,24 @@ func (r Repo) nativeAdd(argv []string, v *nativeEvent) ([]string, error) {
 		}
 		argv = argv[2:]
 	}
+	// Record only the recognised operation and fixture paths. Never log argv.
+	if len(argv) >= 2 && argv[0] == "worktree" && argv[1] == "remove" {
+		v.Operation = "remove"
+		if len(argv) == 4 && argv[2] == "--force" && r.nativePath(argv[3]) {
+			v.Force, v.Path = true, argv[3]
+			if cwd == filepath.Dir(v.Path) {
+				v.Source = cwd
+			}
+		}
+		return nil, errors.New("worktree removal disabled")
+	}
+	if cwd != r.Root {
+		return nil, errors.New("unexpected source")
+	}
 	if len(argv) < 5 || !slices.Equal(argv[:3], []string{"worktree", "add", "--detach"}) {
 		return nil, errors.New("unsupported worktree operation")
 	}
+	v.Operation, v.Source = "add", cwd
 	args := []string{"-c", "core.hooksPath=/dev/null", "worktree", "add", "--detach"}
 	argv = argv[3:]
 	if argv[0] == "--no-checkout" {
@@ -46,12 +71,11 @@ func (r Repo) nativeAdd(argv []string, v *nativeEvent) ([]string, error) {
 	if len(argv) != 2 {
 		return nil, errors.New("expected destination and revision")
 	}
-	v.Path = argv[0]
-	dir := filepath.Dir(v.Path)
-	name := filepath.Base(dir)
-	if !cleanPath(v.Path) || filepath.Dir(dir) != filepath.Dir(r.Base) || !nativeName.MatchString(name) || len(name) > 64 || filepath.Base(v.Path) != filepath.Base(r.Root) || !realDir(dir) {
+	if !r.nativePath(argv[0]) {
 		return nil, errors.New("outside native layout or wrong repository")
 	}
+	v.Path = argv[0]
+	dir := filepath.Dir(v.Path)
 	if _, e := os.Lstat(v.Path); !os.IsNotExist(e) {
 		return nil, errors.New("destination already occupied or unavailable")
 	}
@@ -69,14 +93,11 @@ func (r Repo) nativeAdd(argv []string, v *nativeEvent) ([]string, error) {
 func (r Repo) admitNative(cwd string, argv []string) nativeEvent {
 	v := nativeEvent{Decision: "denied", Before: -1, After: -1}
 	err := r.locked(func() error {
-		if cwd != r.Root {
-			return errors.New("unexpected source")
-		}
-		common, e := line(cwd, "rev-parse", "--path-format=absolute", "--git-common-dir")
+		common, e := line(r.Root, "rev-parse", "--path-format=absolute", "--git-common-dir")
 		if e != nil || common != r.Common {
 			return errors.New("common directory mismatch")
 		}
-		args, e := r.nativeAdd(argv, &v)
+		args, e := r.nativeAdd(cwd, argv, &v)
 		if e != nil {
 			return e
 		}

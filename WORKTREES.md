@@ -48,10 +48,22 @@ The offline CLI test starts with two linked checkouts. It requires the installed
 
 Run `bash desktop-trial.sh "$out/trial"` only for a supervised online test. The script uses Xephyr on display 97, X11 utilities, Metacity, jq, the installed Linux Codex app, a session bus and the system Flatpak Chrome installation. The display size is fixed. The temporary home isolates local files. The trial shares the host network, including loopback. Signing in can expose synced project names in the trial and leave chats in the signed-in account. Closing the app discards the local profile only.
 
+**Guided run for Codex.** Start `bash desktop-trial.sh "$out/trial" --guided`. The optional keyboard driver uses Python 3 and Xlib. Keep the trial at its original size. Ask Richard only to sign in, confirm the new chat screen is visible and leave the window open.
+
+1. Set `evidence` to the directory printed by the script. After sign-in confirmation, run `touch "$evidence/../control/ready"`.
+2. Wait for `Third checkout verified.` Check the first event in `$evidence/events.jsonl` against the three registrations in `$evidence/../fixture/project/.git/worktrees`.
+3. Run `touch "$evidence/../control/second"` once. The driver uses the same project link for both chats. It checks the window owner, size and focus, enables Worktree once in a fresh profile and relies on the app retaining that mode for the second chat.
+4. Check the refusal, save the events, then close the disposable app and read the exit status. If a step stalls, inspect `$evidence/driver.log` and Git registrations. Never send extra prompts automatically. The fixture sees the control directory read-only.
+
+**Manual run.** Omit `--guided`.
+
 1. Sign in personally. Select only **project** at `/fixture/project`.
-2. Start a **Worktree** chat from **main** with `Reply OK only. No tools or edits.` Wait for the third checkout to be verified.
+2. Type `/worktree` in the message box. Choose the command only if it says **Turn worktree mode on**. Start a **Worktree** chat from **main** with `Reply OK only. No tools or edits.` Wait for the third checkout to be verified.
 3. Start a separate Worktree chat with the same settings and message. Confirm the fourth checkout is refused. Quit the test app.
-4. Require a reservation, a refusal before forwarding to Git, the same three registrations, expected file contents and unchanged Git inventory. Missing evidence blocks rollout. The writable fixture event log alone cannot establish trust.
+
+Both modes require a reservation, a refusal before forwarding to Git, the same three registrations, expected file contents and unchanged Git inventory. Both the refused folder and its reservation parent must be absent. A third event is acceptable only for a denied `worktree remove --force` request from that parent for the exact refused destination. No removal is forwarded. An unknown source, different destination or further event fails the check.
+
+Diagnostics record recognised operations, validated fixture paths and force flags. They omit raw command lines. Missing evidence blocks rollout. The writable fixture event log alone cannot establish trust.
 
 ### AppArmor
 
