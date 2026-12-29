@@ -2,9 +2,10 @@
 
 Run from the verified project root. These checks apply to Harness Engineering. For another project, keep its stricter controls and record its own commands, pass criteria and evidence here.
 
-- **Files and links.** Run `sha256sum README.md AGENTS.md engineering-pipeline.svg` from the root. All three files must be present. Render the README and confirm its local links open the named files.
-- **Diagram.** Run `python3 -c "import xml.etree.ElementTree as ET; ET.parse('engineering-pipeline.svg')"`. Require a successful parse. Inspect the rendered image at README width. All labels must fit. Only the correction path may return to step 4.
-- **Agreement.** Compare the six stages with [the workflow](workflow.md) and the root instructions. Confirm the reference key beneath the diagram covers laws 1 through 12 once each. Trace an unclear requirement, a first test in an empty project, a blocked check and three failed attempts. Check that only verified work reaches step 6.
+- **README.** Run `sha256sum README.md AGENTS.md engineering-pipeline.svg`. Render the README and confirm it contains only the title, a brief overview of the Codex skills and instructions, the updates link and the dark workflow diagram. Follow the updates link to [roadmap issue #4](https://github.com/Richard-Gnitnub/Harness-Engineering/issues/4).
+- **Diagram.** Run `python3 -c "import xml.etree.ElementTree as ET; ET.parse('engineering-pipeline.svg')"`. Confirm the README displays this SVG at a readable size with no clipped labels. Only the correction path may return to step 4. Check that the alt text explains when to ask for clarification, retry up to twice, stop and report, or return verified work.
+- **Workflow.** Compare the six stages with [the workflow](workflow.md) and the root instructions. Trace an unclear requirement, a first test in an empty project, a blocked check and three failed attempts. Check that only verified work reaches step 6.
+- **GoLand.** Run `git check-ignore -v --no-index .idea/workspace.xml` and confirm the root `.gitignore` supplies the `/.idea/` rule. Run `git ls-files -- .idea/` and expect no output. Leave local IDE files in place.
 - **Evidence.** Return the file hashes, tool versions, render inspection and results of each walkthrough. Record skipped and blocked checks explicitly.
 
 ## Skill collection
