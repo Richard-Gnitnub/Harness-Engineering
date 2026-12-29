@@ -1,0 +1,5 @@
+interface:
+  display_name: "EA"
+  short_description: "Coordinate work and keep dated decision records"
+policy:
+  allow_implicit_invocation: false

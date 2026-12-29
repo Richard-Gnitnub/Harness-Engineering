@@ -1,0 +1,3 @@
+interface:
+  display_name: "Git Guardrails Reference"
+  short_description: "Review proposed restrictions on Git operations"

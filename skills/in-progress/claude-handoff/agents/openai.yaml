@@ -1,0 +1,5 @@
+interface:
+  display_name: "Session Handoff Reference"
+  short_description: "Review a portable handoff for a fresh session"
+policy:
+  allow_implicit_invocation: false
