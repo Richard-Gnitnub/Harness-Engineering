@@ -1,0 +1,42 @@
+name: Go
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Go checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GOTOOLCHAIN: local
+      CGO_ENABLED: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.5'
+          cache: false
+      - name: Prepare the worktree isolation tests
+        run: |
+          if [ ! -x /usr/bin/bwrap ]; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends bubblewrap
+          fi
+          /usr/bin/bwrap --version
+      - name: Trial only - verify the instruction limit fails on the runner
+        run: echo "Extra line for the isolated PR test" >> AGENTS.md
+      - name: Race tests
+        run: go test -count=1 -race ./...
+      - name: Race tests with trial features
+        run: go test -count=1 -race -tags trial ./...
+      - name: Vet
+        run: go vet ./...
+      - name: Vet with trial features
+        run: go vet -tags trial ./...
