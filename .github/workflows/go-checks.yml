@@ -10,7 +10,7 @@ permissions:
 jobs:
   checks:
     name: Go checks
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     env:
       GOTOOLCHAIN: local
@@ -25,13 +25,14 @@ jobs:
           cache: false
       - name: Prepare the worktree isolation tests
         run: |
-          if [ ! -x /usr/bin/bwrap ]; then
-            sudo apt-get update
-            sudo apt-get install -y --no-install-recommends bubblewrap
-          fi
+          # Use the runner's Bubblewrap profile and the project's tested Git 2.43.
+          # Newer Git adds a private refs directory that the cleanup guard rejects.
+          echo 'deb [signed-by=/usr/share/keyrings/ubuntu-archive-keyring.gpg] https://archive.ubuntu.com/ubuntu noble-updates main' | sudo tee /etc/apt/sources.list.d/git-noble.list
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends --no-remove --allow-downgrades \
+            bubblewrap git/noble-updates git-man/noble-updates
+          /usr/bin/git --version | grep -E '^git version 2\.43\.'
           /usr/bin/bwrap --version
-      - name: Trial only - verify the instruction limit fails on the runner
-        run: echo "Extra line for the isolated PR test" >> AGENTS.md
       - name: Race tests
         run: go test -count=1 -race ./...
       - name: Race tests with trial features
